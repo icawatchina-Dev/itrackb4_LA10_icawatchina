@@ -56,6 +56,8 @@ class BrgyPagesTest extends TestCase
             ->assertSee('Log in')
             ->assertSee('Register')
             ->assertDontSee('Signed in as')
+            ->assertSee('Bato Central')
+            ->assertSee('You are viewing this list in read-only mode.')
             ->assertDontSee('+ Add Barangay')
             ->assertDontSee('Actions')
             ->assertDontSee('Edit')
@@ -73,6 +75,25 @@ class BrgyPagesTest extends TestCase
             ->assertSee('Actions')
             ->assertSee('Edit')
             ->assertSee('Delete');
+    }
+
+    public function test_signed_in_non_admin_sees_the_public_list_without_actions(): void
+    {
+        $user = User::create([
+            'name' => 'Barangay Regular User',
+            'email' => 'barangay-regular@example.com',
+            'password' => 'test-password',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('brgys.index'))
+            ->assertOk()
+            ->assertSee('Bato Central')
+            ->assertSee('You are viewing this list in read-only mode.')
+            ->assertDontSee('+ Add Barangay')
+            ->assertDontSee('Actions')
+            ->assertDontSee('Edit')
+            ->assertDontSee('Delete');
     }
 
     public function test_barangay_detail_displays_the_requested_record(): void
@@ -97,6 +118,59 @@ class BrgyPagesTest extends TestCase
             ->assertRedirect(route('login'));
         $this->delete(route('brgys.destroy', $barangay))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_signed_in_non_admin_is_forbidden_from_barangay_write_routes(): void
+    {
+        $user = User::create([
+            'name' => 'Barangay Regular User',
+            'email' => 'barangay-regular@example.com',
+            'password' => 'test-password',
+        ]);
+        $barangay = Barangay::where('brgy_name', 'San Isidro Village')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('brgys.create'))
+            ->assertForbidden();
+        $this->post(route('brgys.store'), [])
+            ->assertForbidden();
+        $this->get(route('brgys.edit', $barangay))
+            ->assertForbidden();
+        $this->put(route('brgys.update', $barangay), [])
+            ->assertForbidden();
+        $this->delete(route('brgys.destroy', $barangay))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_update_and_delete_a_barangay(): void
+    {
+        $this->signIn();
+        $barangay = Barangay::where('brgy_name', 'San Isidro Village')->firstOrFail();
+
+        $this->get(route('brgys.edit', $barangay))
+            ->assertOk();
+
+        $this->put(route('brgys.update', $barangay), [
+            'name' => 'Updated San Isidro Village',
+            'municipality' => 'Virac',
+            'population' => 1500,
+            'household' => 100,
+            'has_health_center' => '0',
+        ])->assertRedirect(route('brgys.index'));
+
+        $this->assertDatabaseHas('brgys', [
+            'brgy_name' => 'Updated San Isidro Village',
+            'population' => 1500,
+        ]);
+
+        $updatedBarangay = Barangay::where('brgy_name', 'Updated San Isidro Village')->firstOrFail();
+
+        $this->delete(route('brgys.destroy', $updatedBarangay))
+            ->assertRedirect(route('brgys.index'));
+
+        $this->assertDatabaseMissing('brgys', [
+            'brgy_name' => 'Updated San Isidro Village',
+        ]);
     }
 
     public function test_barangay_list_can_be_filtered_by_municipality(): void
@@ -323,10 +397,14 @@ class BrgyPagesTest extends TestCase
 
     private function signIn(): void
     {
-        $this->actingAs(User::create([
+        $user = User::create([
             'name' => 'Barangay Test User',
             'email' => 'barangay-test@example.com',
             'password' => 'test-password',
-        ]));
+        ]);
+        $user->role = 'admin';
+        $user->save();
+
+        $this->actingAs($user);
     }
 }

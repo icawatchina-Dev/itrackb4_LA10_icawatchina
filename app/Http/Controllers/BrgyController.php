@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Barangay;
 use App\Models\Municipality;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
@@ -80,15 +81,6 @@ class BrgyController extends Controller
             ->orderBy('brgy_name')
             ->paginate(7)
             ->withQueryString();
-        $brgys->through(fn (Barangay $brgy, int $index) => [
-            'id' => $brgys->firstItem() + $index,
-            'route_key' => $brgy->getRouteKey(),
-            'name' => $brgy->brgy_name,
-            'municipality' => $brgy->municipality?->name ?? $brgy->city,
-            'municipality_id' => $brgy->municipality?->getKey(),
-            'population' => $brgy->population,
-            'has_health_center' => $brgy->has_health_center,
-        ]);
 
         return view('brgys.index', compact(
             'brgys',
@@ -104,6 +96,8 @@ class BrgyController extends Controller
 
     public function create()
     {
+        Gate::authorize('create', Barangay::class);
+
         $municipalities = Municipality::query()->orderBy('name')->get();
 
         return view('brgys.create', compact('municipalities'));
@@ -111,6 +105,8 @@ class BrgyController extends Controller
 
     public function store(Request $request)
     {
+        Gate::authorize('create', Barangay::class);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('brgys', 'brgy_name')],
             'municipality' => ['required', Rule::exists('municipalities', 'name')],
@@ -144,6 +140,8 @@ class BrgyController extends Controller
 
     public function edit(Barangay $brgy)
     {
+        Gate::authorize('update', $brgy);
+
         $municipalities = Municipality::query()->orderBy('name')->get();
 
         return view('brgys.edit', compact('brgy', 'municipalities'));
@@ -151,6 +149,8 @@ class BrgyController extends Controller
 
     public function update(Request $request, Barangay $brgy)
     {
+        Gate::authorize('update', $brgy);
+
         $validated = $request->validate([
             'name' => [
                 'required',
@@ -177,6 +177,8 @@ class BrgyController extends Controller
 
     public function destroy(Barangay $brgy)
     {
+        Gate::authorize('delete', $brgy);
+
         abort_if($brgy->municipality->barangays()->count() === 1, 403);
 
         $brgy->delete();

@@ -76,4 +76,20 @@ class RegisterTest extends TestCase
             ->assertSee('Welcome, New User!')
             ->assertSee('Signed in as New User');
     }
+
+    public function test_registration_ignores_a_submitted_role(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'New User',
+            'email' => 'new-user@example.com',
+            'password' => 'valid-password',
+            'password_confirmation' => 'valid-password',
+            'role' => 'admin',
+        ])->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'new-user@example.com',
+            'role' => 'user',
+        ]);
+    }
 }

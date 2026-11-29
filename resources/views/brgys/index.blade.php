@@ -4,15 +4,22 @@
 
 @section('content')
     <div class="mb-3">
-        @auth
+        @can('create', App\Models\Barangay::class)
             <a href="{{ route('brgys.create') }}" class="btn btn-primary">+ Add Barangay</a>
-        @endauth
+        @endcan
+        @cannot('create', App\Models\Barangay::class)
+            <p class="text-muted small">You are viewing this list in read-only mode.</p>
+        @endcannot
     </div>
 
     <form method="GET" action="{{ route('brgys.index') }}" class="row g-2 align-items-end mb-3">
         <div class="col-md-3">
             <label for="search" class="form-label">Search barangays</label>
-            <input class="form-control" type="text" id="search" name="search" value="{{ $search }}">
+            <input class="form-control" 
+                   type="text"
+                   id="search" 
+                   name="search" 
+                   value="{{ $search }}">
         </div>
         <div class="col-md-3">
             <label for="municipality" class="form-label">Municipality</label>
@@ -67,42 +74,50 @@
                     <th scope="col">Population</th>
                     <th scope="col">Population group</th>
                     <th scope="col">Health center</th>
-                    @auth
+                    @can('create', App\Models\Barangay::class)
                         <th scope="col">Actions</th>
-                    @endauth
+                    @endcan
                 </tr>
             </thead>
             <tbody>
                 @forelse ($brgys as $brgy)
                     <tr>
-                        <td>{{ $brgy['id'] }}</td>
-                        <td><a href="{{ route('brgys.show', $brgy['route_key']) }}">{{ $brgy['name'] }}</a></td>
-                        <td>{{ $brgy['municipality'] }}</td>
-                        <td>{{ $brgy['population'] ?? 'Not available' }}</td>
+                        <td>{{ $brgys->firstItem() + $loop->index }}</td>
+                        <td><a href="{{ route('brgys.show', $brgy) }}">{{ $brgy->brgy_name }}</a></td>
+                        <td>{{ $brgy->municipality?->name ?? $brgy->city }}</td>
+                        <td>{{ $brgy->population ?? 'Not available' }}</td>
                         <td>
-                            @if ($brgy['population'] === null)
+                            @if ($brgy->population === null)
                                 Population unavailable
-                            @elseif ($brgy['population'] >= 2500)
+                            @elseif ($brgy->population >= 2500)
                                 High population
                             @else
                                 Lower population
                             @endif
                         </td>
-                        <td>{{ $brgy['has_health_center'] ? 'Yes' : 'No' }}</td>
-                        @auth
+                        <td>{{ $brgy->has_health_center ? 'Yes' : 'No' }}</td>
+                        @can('create', App\Models\Barangay::class)
                             <td>
-                                <a href="{{ route('brgys.edit', $brgy['route_key']) }}" class="btn btn-primary btn-sm">Edit</a>
-                                <form action="{{ route('brgys.destroy', $brgy['route_key']) }}" method="POST" onsubmit="return confirm('Delete this record?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                </form>
+                                @can('update', $brgy)
+                                    <a href="{{ route('brgys.edit', $brgy) }}" class="btn btn-primary btn-sm">Edit</a>
+                                @endcan
+                                @can('delete', $brgy)
+                                    <form action="{{ route('brgys.destroy', $brgy) }}" method="POST" onsubmit="return confirm('Delete this record?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                    </form>
+                                @endcan
                             </td>
-                        @endauth
+                        @endcan
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ auth()->check() ? 7 : 6 }}">No barangays are available right now.</td>
+                        @can('create', App\Models\Barangay::class)
+                            <td colspan="7">No barangays are available right now.</td>
+                        @else
+                            <td colspan="6">No barangays are available right now.</td>
+                        @endcan
                     </tr>
                 @endforelse
             </tbody>
